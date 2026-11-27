@@ -28,6 +28,7 @@ import { CityStationSelectorModal } from '../components/CityStationSelectorModal
 import { LiveTrainBoardModal } from '../components/LiveTrainBoardModal';
 import { BoardingSureModal } from '../components/BoardingSureModal';
 import { ArrivalSummaryModal } from '../components/ArrivalSummaryModal';
+import { InstallAppModal } from '../components/InstallAppModal';
 import { useBoardingSureStore } from '../store/boardingSureStore';
 import { AnimatedTrainTrackBackground } from '../components/AnimatedTrainTrackBackground';
 import { useNavigationStore } from '../store/navigationStore';
@@ -73,7 +74,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [liveBoardModalVisible, setLiveBoardModalVisible] = useState(false);
   const [boardingSureModalVisible, setBoardingSureModalVisible] = useState(false);
+  const [installModalVisible, setInstallModalVisible] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [tappedEntity, setTappedEntity] = useState<TappedEntity | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const handler = (e: any) => {
+        e.preventDefault();
+        setDeferredPrompt(e);
+      };
+      window.addEventListener('beforeinstallprompt', handler);
+      return () => window.removeEventListener('beforeinstallprompt', handler);
+    }
+  }, []);
   const [selectedMapLevel, setSelectedMapLevel] = useState<number | 'all'>('all');
 
   const { setTrain: setBoardingSureTrain, setCoach: setBoardingSureCoach } = useBoardingSureStore();
@@ -647,30 +661,65 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   // --- Modular UI sections for responsive mobile & desktop rendering ---
 
-  // City and Station Switcher Bar
+  // City and Station Switcher Bar & Download App Banner
   const citySwitcherNode = (
-    <TouchableOpacity
-      style={styles.citySwitcherBar}
-      onPress={() => setCityModalVisible(true)}
-      activeOpacity={0.85}
-    >
-      <View style={styles.citySwitcherLeft}>
-        <Text style={styles.citySwitcherPin}>📍</Text>
-        <View style={{ flex: 1, marginRight: 8 }}>
-          <Text style={styles.citySwitcherLabel}>
-            {language === 'kn' ? 'ನಗರ ಮತ್ತು ನಿಲ್ದಾಣ:' : (language === 'hi' ? 'शहर एवं रेलवे स्टेशन:' : 'CURRENT CITY & STATION')}
-          </Text>
-          <Text style={styles.citySwitcherValue} numberOfLines={1}>
-            {selectedStation?.city || 'Bengaluru'} • {selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})
+    <>
+      <TouchableOpacity
+        style={styles.citySwitcherBar}
+        onPress={() => setCityModalVisible(true)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.citySwitcherLeft}>
+          <Text style={styles.citySwitcherPin}>📍</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.citySwitcherLabel}>
+              {language === 'kn' ? 'ನಗರ ಮತ್ತು ನಿಲ್ದಾಣ:' : (language === 'hi' ? 'शहर एवं रेलवे स्टेशन:' : 'CURRENT CITY & STATION')}
+            </Text>
+            <Text style={styles.citySwitcherValue} numberOfLines={1}>
+              {selectedStation?.city || 'Bengaluru'} • {selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})
+            </Text>
+          </View>
+        </View>
+        <View style={styles.cityChangePill}>
+          <Text style={styles.cityChangeText}>
+            {language === 'kn' ? 'ಬದಲಾಯಿಸಿ ▾' : (language === 'hi' ? 'बदलें ▾' : 'Change ▾')}
           </Text>
         </View>
-      </View>
-      <View style={styles.cityChangePill}>
-        <Text style={styles.cityChangeText}>
-          {language === 'kn' ? 'ಬದಲಾಯಿಸಿ ▾' : (language === 'hi' ? 'बदलें ▾' : 'Change ▾')}
-        </Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+
+      {/* Prominent Download Mobile App Banner */}
+      <TouchableOpacity
+        style={styles.mobileInstallBanner}
+        onPress={() => setInstallModalVisible(true)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.mobileInstallLeft}>
+          <View style={styles.mobileInstallIconBox}>
+            <Text style={{ fontSize: 20 }}>📲</Text>
+          </View>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.mobileInstallTitle}>
+                {language === 'kn' ? 'ಟರ್ನ್‌ವೈಸ್ ಆ್ಯಪ್ ಡೌನ್‌ಲೋಡ್' : (language === 'hi' ? 'टर्नवाइज मोबाइल ऐप' : 'Download Mobile App')}
+              </Text>
+              <View style={styles.offlineTagPill}>
+                <Text style={styles.offlineTagPillText}>100% OFFLINE</Text>
+              </View>
+            </View>
+            <Text style={styles.mobileInstallSub}>
+              {language === 'kn'
+                ? 'ಮೊಬೈಲ್‌ನಲ್ಲಿ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ • ಆಫ್‌ಲೈನ್ A* ನ್ಯಾವಿಗೇಷನ್'
+                : (language === 'hi'
+                  ? 'फोन पर इंस्टॉल करें • बिना इंटरनेट चलेगा'
+                  : 'Install on your phone • Works with zero internet')}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.mobileInstallActionBtn}>
+          <Text style={styles.mobileInstallActionText}>Install ➔</Text>
+        </View>
+      </TouchableOpacity>
+    </>
   );
 
   // Station Vector Blueprint Map Card
@@ -1124,6 +1173,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <AlertIcon size={14} color="#D97706" />
                   <Text style={styles.alertActionText}>Truth Engine</Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.downloadAppBtn}
+                  onPress={() => setInstallModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.downloadAppIcon}>📲</Text>
+                  <Text style={styles.downloadAppText}>
+                    {language === 'kn' ? 'ಆ್ಯಪ್' : (language === 'hi' ? 'ऐप' : 'Get App')}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -1402,6 +1462,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         }}
         onOpenRescueMode={() => setRescueModalVisible(true)}
       />
+
+      {/* MOBILE APP DOWNLOAD & INSTALL MODAL */}
+      <InstallAppModal
+        visible={installModalVisible}
+        onClose={() => setInstallModalVisible(false)}
+        deferredPrompt={deferredPrompt}
+      />
     </SafeAreaView>
   );
 };
@@ -1579,6 +1646,84 @@ const styles = StyleSheet.create({
     borderRadius: 8
   },
   cityChangeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700'
+  },
+  downloadAppBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+    backgroundColor: '#165B33',
+    borderWidth: 1,
+    borderColor: '#10B981',
+    marginLeft: 4
+  },
+  downloadAppIcon: {
+    fontSize: 12
+  },
+  downloadAppText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF'
+  },
+  mobileInstallBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderWidth: 1.5,
+    borderColor: '#1E293B',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    ...Shadows.sm
+  },
+  mobileInstallLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1
+  },
+  mobileInstallIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  mobileInstallTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF'
+  },
+  offlineTagPill: {
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4
+  },
+  offlineTagPillText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#10B981'
+  },
+  mobileInstallSub: {
+    fontSize: 10,
+    color: '#94A3B8',
+    marginTop: 1
+  },
+  mobileInstallActionBtn: {
+    backgroundColor: '#165B33',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginLeft: 8
+  },
+  mobileInstallActionText: {
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700'
