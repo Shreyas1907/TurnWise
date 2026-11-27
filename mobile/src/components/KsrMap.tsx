@@ -78,6 +78,8 @@ interface KsrMapProps {
   focusLocation?: Coordinates;
   autoPan?: boolean;
   userBearing?: number;
+  mapWidth?: number;
+  mapHeight?: number;
 }
 
 export const KsrMap: React.FC<KsrMapProps> = ({
@@ -97,7 +99,9 @@ export const KsrMap: React.FC<KsrMapProps> = ({
   activeStepCoordinates,
   focusLocation,
   autoPan = true,
-  userBearing
+  userBearing,
+  mapWidth,
+  mapHeight
 }) => {
   const { selectedStation } = useNavigationStore();
 
@@ -134,11 +138,15 @@ export const KsrMap: React.FC<KsrMapProps> = ({
   const screenW = isWeb && typeof window !== 'undefined' ? window.innerWidth : windowWidth;
   const screenH = isWeb && typeof window !== 'undefined' ? window.innerHeight : windowHeight;
 
+  const isDesktop = screenW >= 1024;
+
   // In fullscreen mode, map occupies 100% of viewport width and full height below header
-  const containerWidth = isFullscreen ? screenW : Math.min(screenW - 24, 1180);
+  const containerWidth = isFullscreen
+    ? screenW
+    : (mapWidth || (isDesktop ? Math.max(380, screenW - 460 - 36) : screenW - 24));
   const containerHeight = isFullscreen
     ? Math.max(320, screenH - 64)
-    : Math.min(Math.max(340, containerWidth * ASPECT_RATIO + 20), 480);
+    : (mapHeight || (isDesktop ? Math.max(520, screenH - 140) : Math.min(Math.max(260, containerWidth * ASPECT_RATIO + 20), 340)));
 
   // Base rendered dimensions maintaining exact 2:1 aspect ratio
   const baseScale = Math.min(containerWidth / MAP_WIDTH, (containerHeight - 40) / MAP_HEIGHT);

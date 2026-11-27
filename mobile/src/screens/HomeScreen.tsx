@@ -645,6 +645,368 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     scrollToResults();
   };
 
+  // --- Modular UI sections for responsive mobile & desktop rendering ---
+
+  // City and Station Switcher Bar
+  const citySwitcherNode = (
+    <TouchableOpacity
+      style={styles.citySwitcherBar}
+      onPress={() => setCityModalVisible(true)}
+      activeOpacity={0.85}
+    >
+      <View style={styles.citySwitcherLeft}>
+        <Text style={styles.citySwitcherPin}>📍</Text>
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <Text style={styles.citySwitcherLabel}>
+            {language === 'kn' ? 'ನಗರ ಮತ್ತು ನಿಲ್ದಾಣ:' : (language === 'hi' ? 'शहर एवं रेलवे स्टेशन:' : 'CURRENT CITY & STATION')}
+          </Text>
+          <Text style={styles.citySwitcherValue} numberOfLines={1}>
+            {selectedStation?.city || 'Bengaluru'} • {selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})
+          </Text>
+        </View>
+      </View>
+      <View style={styles.cityChangePill}>
+        <Text style={styles.cityChangeText}>
+          {language === 'kn' ? 'ಬದಲಾಯಿಸಿ ▾' : (language === 'hi' ? 'बदलें ▾' : 'Change ▾')}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  // Station Vector Blueprint Map Card
+  const mapCardNode = (
+    <View nativeID="map-card-section" style={styles.mapCard}>
+      {/* Map Header */}
+      <View style={styles.mapHeaderRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.mapTitle}>STATION VECTOR BLUEPRINT</Text>
+          <Text style={styles.mapSub} numberOfLines={1}>
+            Original CAD Geometry • {selectedStation?.code || 'SBC'} Blueprint
+          </Text>
+        </View>
+        <View style={styles.mapHeaderActions}>
+          <TouchableOpacity
+            style={[styles.trackMeToggleBtn, (isTrackingLocation || isNavigating) && styles.trackMeToggleBtnActive]}
+            onPress={() => {
+              if (isTrackingLocation) {
+                stopLocationTracking();
+              } else {
+                startLocationTracking();
+              }
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.trackMeIcon}>{(isTrackingLocation || isNavigating) ? '🟢' : '📍'}</Text>
+            <Text style={[styles.trackMeText, (isTrackingLocation || isNavigating) && styles.trackMeTextActive]}>
+              {(isTrackingLocation || isNavigating) ? 'Tracking' : 'Track Me'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.fullscreenToggleBtn}
+            onPress={handleEnterFullscreen}
+            activeOpacity={0.8}
+          >
+            <FullscreenIcon size={14} color="#165B33" />
+            <Text style={styles.fullscreenToggleText}>Fullscreen</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Standalone Live Exploration Banner */}
+      {isTrackingLocation && !isNavigating && (
+        <View style={styles.liveTrackingBanner}>
+          <View style={styles.liveTrackingIndicator} />
+          <Text style={styles.liveTrackingText} numberOfLines={1}>
+            LIVE LOCATION: <Text style={{ fontWeight: '700', color: '#0F172A' }}>{nearestZoneName || 'Station Concourse'}</Text>
+            {' • '}👟 {liveSteps} steps ({liveDistanceMeters}m moved)
+          </Text>
+          <TouchableOpacity
+            style={styles.stopTrackingPill}
+            onPress={stopLocationTracking}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.stopTrackingText}>Stop</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Interactive Vector Map */}
+      <KsrMap
+        stationCode={selectedStation?.code}
+        routeCoordinates={activeRoute?.pathGeometry}
+        activeStepCoordinates={isNavigating ? activeStepCoords : undefined}
+        focusLocation={isNavigating ? currentNavLocation : undefined}
+        autoPan={true}
+        userBearing={effectiveBearing}
+        currentLocation={currentNavLocation}
+        destinationLocation={destinationNode?.coordinates}
+        coachMarker={coachMarker}
+        onSelectPlatform={handlePlatformTapped}
+        onSelectFacility={handleFacilityTapped}
+        onSelectMapCoordinate={handleMapCoordinateSelected}
+        selectionMode={mapSelectionMode}
+        onCancelSelection={() => setMapSelectionMode('none')}
+        isFullscreen={false}
+        onToggleFullscreen={handleEnterFullscreen}
+      />
+    </View>
+  );
+
+  // Trip Planner & Platform Selector
+  const tripPlannerNode = (
+    <View style={styles.sectionCard}>
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionMainTitle}>TRIP PLANNER</Text>
+        <Text style={styles.sectionSubTitle}>{selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})</Text>
+      </View>
+
+      <NavigationInputCard
+        startNode={startNode}
+        destinationNode={destinationNode}
+        sourceMethod={sourceMethod}
+        destinationMethod={destinationMethod}
+        onOpenSourceSearch={() => handleOpenSearch('source')}
+        onOpenDestinationSearch={() => handleOpenSearch('destination')}
+        onSelectSourceOnMap={() => handleStartMapSelection('source')}
+        onSelectDestinationOnMap={() => handleStartMapSelection('destination')}
+        onOpenQrScan={onOpenQrScan}
+        onSwap={swapSourceAndDestination}
+        onClearSource={() => setStartNode(null)}
+        onClearDestination={() => setDestinationNode(null)}
+      />
+
+      {/* Quick Platform Strip */}
+      <View style={styles.platformSection}>
+        <View style={styles.platformHeader}>
+          <Text style={styles.platformLabel}>PLATFORMS (1-TAP ROUTE)</Text>
+          <Text style={styles.platformTrackHint}>
+            Tracks 1 to {selectedStation?.platforms || 10}
+          </Text>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.platformChipsScroll}
+        >
+          {Array.from({ length: selectedStation?.platforms || 10 }, (_, i) => i + 1).map((pfNum) => {
+            const isSelected = Boolean(
+              destinationNode?.name && (
+                destinationNode.name === `Platform ${pfNum}` ||
+                destinationNode.name.startsWith(`Platform ${pfNum} `) ||
+                destinationNode.name.startsWith(`Platform ${pfNum}(`) ||
+                destinationNode.name === `PF ${pfNum}`
+              )
+            );
+            return (
+              <TouchableOpacity
+                key={pfNum}
+                style={[styles.platformChip, isSelected && styles.platformChipActive]}
+                onPress={() => handleQuickPlatformSelect(pfNum)}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.platformChipText, isSelected && styles.platformChipTextActive]}>
+                  PF {pfNum}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Accessibility & Travel Profiles */}
+      <ProfilePicker
+        selectedProfileId={selectedProfile}
+        onSelectProfile={(p) => {
+          setProfile(p);
+          if (startNode && destinationNode) {
+            scrollToResults();
+          }
+        }}
+      />
+
+      {/* Primary CTA: GET ROUTE DIRECTIONS */}
+      <TouchableOpacity
+        style={styles.getRouteBtn}
+        onPress={handleFindRoute}
+        activeOpacity={0.85}
+      >
+        <Text style={styles.getRouteBtnText}>
+          {destinationNode ? 'GET ROUTE DIRECTIONS' : 'FIND OPTIMAL ROUTE'}
+        </Text>
+        <ArrowRightIcon size={18} color="#FFFFFF" strokeWidth={2.5} />
+      </TouchableOpacity>
+    </View>
+  );
+
+  // Active Computed Route Results
+  const routeResultsNode = activeRoute && !isNavigating ? (
+    <View nativeID="route-results-section" style={styles.resultsCardWrapper}>
+      <View style={styles.routeResultsHeaderRow}>
+        <Text style={styles.routeResultsTitle}>COMPUTED INDOOR ROUTE</Text>
+        <TouchableOpacity
+          style={styles.clearRouteBtn}
+          onPress={() => {
+            setStartNode(null);
+            setDestinationNode(null);
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.clearRouteBtnText}>Clear Route</Text>
+        </TouchableOpacity>
+      </View>
+
+      <RoutePreviewCard
+        route={activeRoute}
+        selectedProfileId={selectedProfile}
+        onStartNavigation={() => {
+          startNavigation();
+          scrollToMap();
+        }}
+        onFitRoute={() => {}}
+        onClosePreview={() => {
+          setStartNode(null);
+          setDestinationNode(null);
+        }}
+      />
+    </View>
+  ) : null;
+
+  // Streamlined Smart Transit Suite (Compact 2x2 Grid)
+  const transitHubNode = (
+    <View style={styles.transitHubCard}>
+      <View style={styles.transitHubHeader}>
+        <Text style={styles.transitHubTitle}>SMART TRANSIT SUITE</Text>
+        <TouchableOpacity
+          style={styles.truthEngineChip}
+          onPress={() => setTruthModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.truthEngineChipIcon}>🛡️</Text>
+          <Text style={styles.truthEngineChipText}>Truth Engine</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.transitGrid}>
+        {/* Live Train Board */}
+        <TouchableOpacity
+          style={styles.transitGridItem}
+          onPress={() => setLiveBoardModalVisible(true)}
+          activeOpacity={0.85}
+        >
+          <View style={styles.transitItemTop}>
+            <Text style={styles.transitItemIcon}>📋</Text>
+            <View style={styles.liveTagPulse}>
+              <Text style={styles.liveTagText}>● LIVE</Text>
+            </View>
+          </View>
+          <Text style={styles.transitItemTitle} numberOfLines={1}>
+            {language === 'kn' ? 'ಲೈವ್ ಬೋರ್ಡ್' : (language === 'hi' ? 'लाइव बोर्ड' : 'Live Train Board')}
+          </Text>
+          <Text style={styles.transitItemSub} numberOfLines={1}>
+            {selectedStation?.code || 'SBC'} • Real-Time Trains & PFs
+          </Text>
+        </TouchableOpacity>
+
+        {/* BoardingSure */}
+        <TouchableOpacity
+          style={styles.transitGridItem}
+          onPress={() => setBoardingSureModalVisible(true)}
+          activeOpacity={0.85}
+        >
+          <View style={styles.transitItemTop}>
+            <Text style={styles.transitItemIcon}>🛡️</Text>
+            <View style={styles.budgetTag}>
+              <Text style={styles.budgetTagText}>AI RISK</Text>
+            </View>
+          </View>
+          <Text style={styles.transitItemTitle} numberOfLines={1}>BoardingSure</Text>
+          <Text style={styles.transitItemSub} numberOfLines={1}>Walking Time Budget</Text>
+        </TouchableOpacity>
+
+        {/* Rescue Mode */}
+        <TouchableOpacity
+          style={[styles.transitGridItem, styles.transitGridItemRescue]}
+          onPress={() => setRescueModalVisible(true)}
+          activeOpacity={0.85}
+        >
+          <View style={styles.transitItemTop}>
+            <Text style={styles.transitItemIcon}>🚨</Text>
+            <View style={styles.rescueTag}>
+              <Text style={styles.rescueTagText}>1-TAP</Text>
+            </View>
+          </View>
+          <Text style={[styles.transitItemTitle, { color: '#C1121F' }]} numberOfLines={1}>
+            {language === 'kn' ? 'ದಾರಿ ತಪ್ಪಿದ್ದೇನೆ' : (language === 'hi' ? 'भटक गया हूँ' : "I'm Lost - Rescue")}
+          </Text>
+          <Text style={styles.transitItemSub} numberOfLines={1}>Instant Location Path</Text>
+        </TouchableOpacity>
+
+        {/* Coach Navigation */}
+        <TouchableOpacity
+          style={styles.transitGridItem}
+          onPress={() => setCoachModalVisible(true)}
+          activeOpacity={0.85}
+        >
+          <View style={styles.transitItemTop}>
+            <Text style={styles.transitItemIcon}>🚆</Text>
+            <View style={styles.coachTag}>
+              <Text style={styles.coachTagText}>COACH</Text>
+            </View>
+          </View>
+          <Text style={styles.transitItemTitle} numberOfLines={1}>
+            {language === 'kn' ? 'ಕೋಚ್ ಹುಡುಕಿ' : (language === 'hi' ? 'ट्रेन एवं कोच' : 'Train & Coach')}
+          </Text>
+          <Text style={styles.transitItemSub} numberOfLines={1}>Locate Coach B4 / S1</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  // Amenities Section
+  const amenitiesNode = (
+    <View style={styles.sectionCard}>
+      <QuickActionBadges onSelectAction={handleQuickAction} />
+    </View>
+  );
+
+  // Concierge Cards (Assistant & Directory)
+  const conciergeNode = (
+    <View style={styles.conciergeCardsRow}>
+      <TouchableOpacity
+        style={styles.conciergeCard}
+        onPress={onOpenAssistant}
+        activeOpacity={0.85}
+      >
+        <View style={styles.conciergeIconBox}>
+          <SparkleIcon size={20} color="#2563EB" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.conciergeTag}>GROUNDED AI</Text>
+          <Text style={styles.conciergeTitle}>Ask Station Assistant</Text>
+          <Text style={styles.conciergeSub}>Gates, lifts, trains & directions</Text>
+        </View>
+        <Text style={styles.conciergeArrow}>→</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.conciergeCard}
+        onPress={onOpenFacilities}
+        activeOpacity={0.85}
+      >
+        <View style={[styles.conciergeIconBox, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+          <TrainIcon size={20} color="#059669" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.conciergeTag, { color: '#059669' }]}>42 AMENITIES</Text>
+          <Text style={styles.conciergeTitle}>Station Directory</Text>
+          <Text style={styles.conciergeSub}>Lifts, waiting halls & restrooms</Text>
+        </View>
+        <Text style={styles.conciergeArrow}>→</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.safeArea, isFullscreenMap && styles.fullscreenSafeArea]}>
       <StatusBar barStyle="light-content" backgroundColor="#111418" />
@@ -751,7 +1113,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 <View style={[styles.statusChip, isOnline ? styles.statusOnline : styles.statusOffline]}>
                   <View style={[styles.statusDot, { backgroundColor: isOnline ? '#10B981' : '#F59E0B' }]} />
-                  <Text style={styles.statusText}>{isOnline ? 'Online' : 'Offline'}</Text>
+                  <Text style={styles.statusText}>{isOnline ? 'Online' : 'Offline (On-Device A*)'}</Text>
                 </View>
 
                 <TouchableOpacity
@@ -766,10 +1128,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </View>
           </View>
 
-          {/* AMBIENT SHADE OF TRAIN MOVING IN BACKGROUND ON TRACK */}
-          <View style={styles.ambientTrackBanner}>
-            <AnimatedTrainTrackBackground height={58} opacity={0.92} speedMs={20000} />
-          </View>
         </>
       )}
 
@@ -779,397 +1137,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         contentContainerStyle={styles.scrollContent}
       >
         <View style={[styles.mainContainer, isDesktop && styles.desktopGrid]}>
-          {/* ======================================================== */}
-          {/* LEFT COLUMN: ROUTE PLANNER, PLATFORMS, PROFILES, RESULTS */}
-          {/* ======================================================== */}
-          <View style={[styles.plannerColumn, isDesktop && styles.plannerColumnDesktop]}>
-            {/* CITY & ALL-INDIA STATION SELECTOR BAR */}
-            <TouchableOpacity
-              style={styles.citySwitcherBar}
-              onPress={() => setCityModalVisible(true)}
-              activeOpacity={0.85}
-            >
-              <View style={styles.citySwitcherLeft}>
-                <Text style={styles.citySwitcherPin}>📍</Text>
-                <View>
-                  <Text style={styles.citySwitcherLabel}>
-                    {language === 'kn' ? 'ನಗರ ಮತ್ತು ನಿಲ್ದಾಣ:' : (language === 'hi' ? 'शहर एवं रेलवे स्टेशन:' : 'CURRENT CITY & STATION')}
-                  </Text>
-                  <Text style={styles.citySwitcherValue}>
-                    {selectedStation?.city || 'Bengaluru'} • {selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})
-                  </Text>
-                </View>
+          {isDesktop ? (
+            <>
+              {/* DESKTOP LEFT COLUMN: ROUTE PLANNER, PLATFORMS, PROFILES, RESULTS, TRANSIT TOOLS */}
+              <View style={[styles.plannerColumn, styles.plannerColumnDesktop]}>
+                {citySwitcherNode}
+                {tripPlannerNode}
+                {routeResultsNode}
+                {transitHubNode}
+                {amenitiesNode}
               </View>
-              <View style={styles.cityChangePill}>
-                <Text style={styles.cityChangeText}>
-                  {language === 'kn' ? 'ಬದಲಾಯಿಸಿ ▾' : (language === 'hi' ? 'बदलें ▾' : 'Change ▾')}
-                </Text>
+
+              {/* DESKTOP RIGHT COLUMN: INTERACTIVE CAD MAP & LIVE STATION STATUS */}
+              <View nativeID="map-card-section" style={[styles.mapColumn, styles.mapColumnDesktop]}>
+                {mapCardNode}
+                {conciergeNode}
               </View>
-            </TouchableOpacity>
-
-            {/* REAL-TIME LIVE TRAIN BOARD & PLATFORM TRACKING BANNER */}
-            <TouchableOpacity
-              style={styles.liveBoardSmartCard}
-              onPress={() => setLiveBoardModalVisible(true)}
-              activeOpacity={0.85}
-            >
-              <View style={styles.liveBoardInner}>
-                <View style={styles.liveBoardIconCol}>
-                  <Text style={{ fontSize: 24 }}>📋</Text>
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.liveBoardTitle}>
-                      {language === 'kn' ? 'ಲೈವ್ ರೈಲು ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ ಬೋರ್ಡ್' : (language === 'hi' ? 'लाइव ट्रेन एवं प्लेटफॉर्म बोर्ड' : 'Live Train Board & Platforms')}
-                    </Text>
-                    <View style={styles.liveBadgePulse}>
-                      <Text style={styles.liveBadgePulseText}>● LIVE</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.liveBoardSub}>
-                    {language === 'kn'
-                      ? `${selectedStation?.code || 'SBC'} ನೈಜ ಸಮಯದ ಆಗಮನ, ನಿರ್ಗಮನ ಮತ್ತು ಪ್ಲಾಟ್‌ಫಾರ್ಮ್‌ಗಳು`
-                      : (language === 'hi'
-                        ? `${selectedStation?.code || 'SBC'} वास्तविक समय आगमन, प्रस्थान और प्लेटफॉर्म ट्रैकिंग`
-                        : `Real-time arrivals, departures & platform tracking for ${selectedStation?.code || 'SBC'}`)}
-                  </Text>
-                </View>
-                <Text style={styles.liveBoardArrow}>➔</Text>
-              </View>
-            </TouchableOpacity>
-
-            {/* BOARDINGSURE: PROFILE-AWARE MISSED-TRAIN RISK PREDICTOR */}
-            <TouchableOpacity
-              style={styles.boardingSureCard}
-              onPress={() => setBoardingSureModalVisible(true)}
-              activeOpacity={0.85}
-            >
-              <View style={styles.boardingSureInner}>
-                <View style={styles.boardingSureIconCol}>
-                  <Text style={{ fontSize: 24 }}>🛡️</Text>
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.boardingSureTitle}>
-                      {language === 'kn' ? 'ಬೋರ್ಡಿಂಗ್‌ಶ್ಯೂರ್ — ರೈಲು ಮುಟ್ಟುವ ಸಮಯ ಮುನ್ಸೂಚಕ' : (language === 'hi' ? 'BoardingSure — ट्रेन छूटने का जोखिम विश्लेषक' : 'BoardingSure — Missed-Train Risk Predictor')}
-                    </Text>
-                    <View style={styles.boardingSureBadge}>
-                      <Text style={styles.boardingSureBadgeText}>AI BUDGET</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.boardingSureSub}>
-                    {language === 'kn'
-                      ? 'ನಿಮ್ಮ ಪ್ರವೇಶ್ಯತೆ ಮತ್ತು ವೇಗಕ್ಕೆ ಅನುಗುಣವಾಗಿ ಕೋಚ್ ತಲುಪಲು ಕಾಲಾವಕಾಶವಿದೆಯೇ ತಿಳಿಯಿರಿ'
-                      : (language === 'hi'
-                        ? 'अपनी गति और सुगम्यता प्रोफाइल के अनुसार कोच पहुँचने का समय जानें'
-                        : 'Profile-aware walking budget to your exact train coach before departure')}
-                  </Text>
-                </View>
-                <Text style={styles.boardingSureArrow}>➔</Text>
-              </View>
-            </TouchableOpacity>
-
-            {/* SPECIFICATION 3: PROMINENT LOST PASSENGER RESCUE BUTTON */}
-            <TouchableOpacity
-              style={styles.rescueEmergencyBtn}
-              onPress={() => setRescueModalVisible(true)}
-              activeOpacity={0.85}
-            >
-              <View style={styles.rescueEmergencyInner}>
-                <Text style={styles.rescueEmergencyIcon}>🚨</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rescueEmergencyTitle}>
-                    {language === 'kn' ? 'ನಾನು ದಾರಿ ತಪ್ಪಿದ್ದೇನೆ - ರಕ್ಷಣೆ' : (language === 'hi' ? 'मैं भटक गया हूँ - सहायता' : "I'M LOST - RESCUE ME")}
-                  </Text>
-                  <Text style={styles.rescueEmergencySub}>
-                    {language === 'kn' ? 'ತತ್ಕ್ಷಣ ಸ್ಥಳ ಸ್ಕ್ಯಾನ್ ಮತ್ತು ಸುರಕ್ಷಿತ ಮಾರ್ಗ' : (language === 'hi' ? 'तुरंत स्थान पहचान एवं सुरक्षित मार्ग' : 'Instant location scan & 1-tap rescue path')}
-                  </Text>
-                </View>
-                <Text style={styles.rescueEmergencyArrow}>➔</Text>
-              </View>
-            </TouchableOpacity>
-
-            {/* SMART SPATIAL ACTIONS ROW: COACH NAVIGATION & TRUTH ENGINE */}
-            <View style={styles.smartActionsRow}>
-              <TouchableOpacity
-                style={styles.smartActionCard}
-                onPress={() => setCoachModalVisible(true)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.smartActionIcon}>🚆</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.smartActionTitle}>
-                    {language === 'kn' ? 'ಕೋಚ್ ಮಾರ್ಗದರ್ಶನ' : (language === 'hi' ? 'ट्रेन एवं कोच' : 'Train & Coach')}
-                  </Text>
-                  <Text style={styles.smartActionSub}>
-                    {language === 'kn' ? 'ಕೋಚ್ B4 ಸ್ಥಳ ಹುಡುಕಿ' : (language === 'hi' ? 'कोच B4 बोर्डिंग स्पॉट' : 'Locate Coach Boarding')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.smartActionCard}
-                onPress={() => setTruthModalVisible(true)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.smartActionIcon}>🛡️</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.smartActionTitle}>
-                    {language === 'kn' ? 'ಪ್ರವೇಶ್ಯತಾ ಸ್ಥಿತಿ' : (language === 'hi' ? 'सुगम्यता स्थिति' : 'Truth Engine')}
-                  </Text>
-                  <Text style={styles.smartActionSub}>
-                    {language === 'kn' ? 'ಸೌಲಭ್ಯ ಸ್ಥಿತಿ & ವರದಿ' : (language === 'hi' ? 'समस्या रिपोर्ट करें' : 'Amenity Status & Report')}
-                  </Text>
-                </View>
-              </TouchableOpacity>
+            </>
+          ) : (
+            /* MOBILE LAYOUT: MAP HERO FIRST (IMMEDIATELY VISIBLE ON PHONE), THEN PLANNER & TRANSIT HUB */
+            <View style={styles.plannerColumn}>
+              {citySwitcherNode}
+              {mapCardNode}
+              {tripPlannerNode}
+              {routeResultsNode}
+              {transitHubNode}
+              {amenitiesNode}
+              {conciergeNode}
             </View>
-
-            {/* Card 1: Journey Planner */}
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionMainTitle}>TRIP PLANNER</Text>
-                <Text style={styles.sectionSubTitle}>{selectedStation?.name || 'KSR Bengaluru'} ({selectedStation?.code || 'SBC'})</Text>
-              </View>
-
-              <NavigationInputCard
-                startNode={startNode}
-                destinationNode={destinationNode}
-                sourceMethod={sourceMethod}
-                destinationMethod={destinationMethod}
-                onOpenSourceSearch={() => handleOpenSearch('source')}
-                onOpenDestinationSearch={() => handleOpenSearch('destination')}
-                onSelectSourceOnMap={() => handleStartMapSelection('source')}
-                onSelectDestinationOnMap={() => handleStartMapSelection('destination')}
-                onOpenQrScan={onOpenQrScan}
-                onSwap={swapSourceAndDestination}
-                onClearSource={() => setStartNode(null)}
-                onClearDestination={() => setDestinationNode(null)}
-              />
-
-              {/* Quick Platform Strip */}
-              <View style={styles.platformSection}>
-                <View style={styles.platformHeader}>
-                  <Text style={styles.platformLabel}>PLATFORMS (1-TAP ROUTE)</Text>
-                  <Text style={styles.platformTrackHint}>
-                    Tracks 1 to {selectedStation?.platforms || 10}
-                  </Text>
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.platformChipsScroll}
-                >
-                  {Array.from({ length: selectedStation?.platforms || 10 }, (_, i) => i + 1).map((pfNum) => {
-                    const isSelected = Boolean(
-                      destinationNode?.name && (
-                        destinationNode.name === `Platform ${pfNum}` ||
-                        destinationNode.name.startsWith(`Platform ${pfNum} `) ||
-                        destinationNode.name.startsWith(`Platform ${pfNum}(`) ||
-                        destinationNode.name === `PF ${pfNum}`
-                      )
-                    );
-                    return (
-                      <TouchableOpacity
-                        key={pfNum}
-                        style={[styles.platformChip, isSelected && styles.platformChipActive]}
-                        onPress={() => handleQuickPlatformSelect(pfNum)}
-                        activeOpacity={0.75}
-                      >
-                        <Text style={[styles.platformChipText, isSelected && styles.platformChipTextActive]}>
-                          PF {pfNum}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Accessibility & Travel Profiles */}
-              <ProfilePicker
-                selectedProfileId={selectedProfile}
-                onSelectProfile={(p) => {
-                  setProfile(p);
-                  if (startNode && destinationNode) {
-                    scrollToResults();
-                  }
-                }}
-              />
-
-              {/* Primary CTA: GET ROUTE DIRECTIONS */}
-              <TouchableOpacity
-                style={styles.getRouteBtn}
-                onPress={handleFindRoute}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.getRouteBtnText}>
-                  {destinationNode ? 'GET ROUTE DIRECTIONS' : 'FIND OPTIMAL ROUTE'}
-                </Text>
-                <ArrowRightIcon size={18} color="#FFFFFF" strokeWidth={2.5} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Route Results & Turn Guidance Card */}
-            {activeRoute && !isNavigating && (
-              <View nativeID="route-results-section" style={styles.resultsCardWrapper}>
-                <View style={styles.routeResultsHeaderRow}>
-                  <Text style={styles.routeResultsTitle}>COMPUTED INDOOR ROUTE</Text>
-                  <TouchableOpacity
-                    style={styles.clearRouteBtn}
-                    onPress={() => {
-                      setStartNode(null);
-                      setDestinationNode(null);
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.clearRouteBtnText}>Clear Route</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <RoutePreviewCard
-                  route={activeRoute}
-                  selectedProfileId={selectedProfile}
-                  onStartNavigation={() => {
-                    startNavigation();
-                    scrollToMap();
-                  }}
-                  onFitRoute={() => {}}
-                  onClosePreview={() => {
-                    setStartNode(null);
-                    setDestinationNode(null);
-                  }}
-                />
-              </View>
-            )}
-
-            {/* Essential Amenities Bar */}
-            <View style={styles.sectionCard}>
-              <QuickActionBadges onSelectAction={handleQuickAction} />
-            </View>
-          </View>
-
-          {/* ======================================================== */}
-          {/* RIGHT COLUMN: INTERACTIVE CAD MAP & LIVE STATION STATUS  */}
-          {/* ======================================================== */}
-          <View
-            nativeID="map-card-section"
-            style={[styles.mapColumn, isDesktop && styles.mapColumnDesktop]}
-          >
-            {/* Map Container Card */}
-            <View style={styles.mapCard}>
-              {/* Map Header */}
-              <View style={styles.mapHeaderRow}>
-                <View>
-                  <Text style={styles.mapTitle}>STATION VECTOR BLUEPRINT</Text>
-                  <Text style={styles.mapSub}>
-                    Original CAD Geometry • {selectedStation?.code || 'SBC'} Blueprint
-                  </Text>
-                </View>
-                <View style={styles.mapHeaderActions}>
-                  <TouchableOpacity
-                    style={[styles.trackMeToggleBtn, (isTrackingLocation || isNavigating) && styles.trackMeToggleBtnActive]}
-                    onPress={() => {
-                      if (isTrackingLocation) {
-                        stopLocationTracking();
-                      } else {
-                        startLocationTracking();
-                      }
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.trackMeIcon}>{(isTrackingLocation || isNavigating) ? '🟢' : '📍'}</Text>
-                    <Text style={[styles.trackMeText, (isTrackingLocation || isNavigating) && styles.trackMeTextActive]}>
-                      {(isTrackingLocation || isNavigating) ? 'Tracking' : 'Track Me'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.fullscreenToggleBtn}
-                    onPress={handleEnterFullscreen}
-                    activeOpacity={0.8}
-                  >
-                    <FullscreenIcon size={14} color="#2563EB" />
-                    <Text style={styles.fullscreenToggleText}>Fullscreen</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              {/* Standalone Live Exploration Banner */}
-              {isTrackingLocation && !isNavigating && (
-                <View style={styles.liveTrackingBanner}>
-                  <View style={styles.liveTrackingIndicator} />
-                  <Text style={styles.liveTrackingText} numberOfLines={1}>
-                    LIVE LOCATION: <Text style={{ fontWeight: '700', color: '#0F172A' }}>{nearestZoneName || 'Station Concourse'}</Text>
-                    {' • '}👟 {liveSteps} steps ({liveDistanceMeters}m moved)
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.stopTrackingPill}
-                    onPress={stopLocationTracking}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.stopTrackingText}>Stop</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Interactive Vector Map */}
-              <KsrMap
-                stationCode={selectedStation?.code}
-                routeCoordinates={activeRoute?.pathGeometry}
-                activeStepCoordinates={isNavigating ? activeStepCoords : undefined}
-                focusLocation={isNavigating ? currentNavLocation : undefined}
-                autoPan={true}
-                userBearing={effectiveBearing}
-                currentLocation={currentNavLocation}
-                destinationLocation={destinationNode?.coordinates}
-                coachMarker={coachMarker}
-                onSelectPlatform={handlePlatformTapped}
-                onSelectFacility={handleFacilityTapped}
-                onSelectMapCoordinate={handleMapCoordinateSelected}
-                selectionMode={mapSelectionMode}
-                onCancelSelection={() => setMapSelectionMode('none')}
-                isFullscreen={false}
-                onToggleFullscreen={handleEnterFullscreen}
-              />
-            </View>
-
-            {/* Station Concierge Quick Cards (Mobile & Desktop) */}
-            <View style={styles.conciergeCardsRow}>
-              <TouchableOpacity
-                style={styles.conciergeCard}
-                onPress={onOpenAssistant}
-                activeOpacity={0.85}
-              >
-                <View style={styles.conciergeIconBox}>
-                  <SparkleIcon size={20} color="#2563EB" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.conciergeTag}>GROUNDED AI</Text>
-                  <Text style={styles.conciergeTitle}>Ask Station Assistant</Text>
-                  <Text style={styles.conciergeSub}>Gates, lifts, trains & directions</Text>
-                </View>
-                <Text style={styles.conciergeArrow}>→</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.conciergeCard}
-                onPress={onOpenFacilities}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.conciergeIconBox, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                  <TrainIcon size={20} color="#059669" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.conciergeTag, { color: '#059669' }]}>42 AMENITIES</Text>
-                  <Text style={styles.conciergeTitle}>Station Directory</Text>
-                  <Text style={styles.conciergeSub}>Lifts, waiting halls & restrooms</Text>
-                </View>
-                <Text style={styles.conciergeArrow}>→</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          )}
         </View>
 
-        <View style={{ height: isNavigating ? 260 : 60 }} />
+        <View style={{ height: isNavigating ? 260 : 80 }} />
       </ScrollView>
       </>
     ) : (
@@ -1803,7 +1802,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingVertical: 16,
-    paddingHorizontal: Spacing.sm
+    paddingHorizontal: Spacing.sm,
+    paddingBottom: 96
   },
   mainContainer: {
     maxWidth: 1280,
@@ -1828,6 +1828,127 @@ const styles = StyleSheet.create({
   mapColumnDesktop: {
     flex: 1,
     marginTop: 0
+  },
+  transitHubCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radii.lg,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 16,
+    ...Shadows.sm
+  },
+  transitHubHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12
+  },
+  transitHubTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.8
+  },
+  truthEngineChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: Radii.pill
+  },
+  truthEngineChipIcon: {
+    fontSize: 11
+  },
+  truthEngineChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309'
+  },
+  transitGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10
+  },
+  transitGridItem: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  transitGridItemRescue: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA'
+  },
+  transitItemTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6
+  },
+  transitItemIcon: {
+    fontSize: 20
+  },
+  liveTagPulse: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4
+  },
+  liveTagText: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '800'
+  },
+  budgetTag: {
+    backgroundColor: '#38BDF8',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4
+  },
+  budgetTagText: {
+    color: '#0F172A',
+    fontSize: 8,
+    fontWeight: '800'
+  },
+  rescueTag: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4
+  },
+  rescueTagText: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '800'
+  },
+  coachTag: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4
+  },
+  coachTagText: {
+    color: '#4F46E5',
+    fontSize: 8,
+    fontWeight: '800'
+  },
+  transitItemTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A'
+  },
+  transitItemSub: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 2
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',
