@@ -7,7 +7,8 @@ import {
   Modal,
   ScrollView,
   Platform,
-  Linking
+  Linking,
+  Alert
 } from 'react-native';
 import { Colors, Shadows, Radii, Spacing, Typography } from '../theme/tokens';
 
@@ -22,12 +23,7 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
   onClose,
   deferredPrompt
 }) => {
-  const [canDirectInstall, setCanDirectInstall] = useState(false);
   const [installSuccess, setInstallSuccess] = useState(false);
-
-  useEffect(() => {
-    setCanDirectInstall(Boolean(deferredPrompt));
-  }, [deferredPrompt]);
 
   const handleNativeInstall = async () => {
     if (deferredPrompt) {
@@ -40,12 +36,18 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
       } catch (e) {
         console.warn('Install prompt error', e);
       }
+    } else {
+      const msg = 'To install TurnWise on your device:\n\n• Android (Chrome): Tap the top-right menu (⋮) ➔ select "Install app" or "Add to Home screen".\n\n• iPhone (Safari): Tap the Share button (⎋) at the bottom ➔ select "Add to Home Screen".';
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Install TurnWise', msg);
+      }
     }
   };
 
   const handleDownloadApk = () => {
-    // Links to GitHub repository releases or direct repo zip/apk distribution
-    const apkUrl = 'https://github.com/Shreyas1907/TurnWise/releases';
+    const apkUrl = 'https://github.com/Shreyas1907/TurnWise/releases/tag/v1.0.0';
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       window.open(apkUrl, '_blank');
     } else {
@@ -93,23 +95,23 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
               </Text>
             </View>
 
-            {/* Direct PWA Install Button if available */}
-            {canDirectInstall && !installSuccess && (
+            {/* Direct PWA Install Button (Always available) */}
+            {!installSuccess ? (
               <TouchableOpacity
                 style={styles.directInstallBtn}
                 onPress={handleNativeInstall}
                 activeOpacity={0.85}
               >
-                <Text style={{ fontSize: 20 }}>⚡</Text>
+                <Text style={{ fontSize: 22 }}>⚡</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.directInstallTitle}>1-Tap Direct Install</Text>
-                  <Text style={styles.directInstallSub}>Click to add TurnWise to your home screen</Text>
+                  <Text style={styles.directInstallTitle}>1-Tap Direct Install on Phone</Text>
+                  <Text style={styles.directInstallSub}>
+                    {deferredPrompt ? 'Tap to launch the native install dialog' : 'Tap for instant installation guide'}
+                  </Text>
                 </View>
                 <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' }}>➔</Text>
               </TouchableOpacity>
-            )}
-
-            {installSuccess && (
+            ) : (
               <View style={styles.successCard}>
                 <Text style={{ fontSize: 20 }}>🎉</Text>
                 <Text style={styles.successText}>App added to your device home screen!</Text>
@@ -153,10 +155,10 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
             <View style={styles.guideCard}>
               <View style={styles.guideHeader}>
                 <Text style={styles.guideStepNumber}>2</Text>
-                <Text style={styles.guideTitle}>Standalone Android Package (.APK)</Text>
+                <Text style={styles.guideTitle}>Standalone Release & Package</Text>
               </View>
               <Text style={styles.guideDesc}>
-                Download the standalone `.apk` distribution to install or share via WhatsApp/Drive:
+                Open the official GitHub Release to view package downloads and details:
               </Text>
 
               <TouchableOpacity
@@ -166,10 +168,10 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({
               >
                 <Text style={{ fontSize: 22 }}>📦</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.apkDownloadTitle}>Download Android APK (.apk)</Text>
-                  <Text style={styles.apkDownloadSub}>GitHub Releases • Works on Android 8.0 - 15</Text>
+                  <Text style={styles.apkDownloadTitle}>Open TurnWise v1.0.0 Release</Text>
+                  <Text style={styles.apkDownloadSub}>Official GitHub Release • Standalone Package</Text>
                 </View>
-                <Text style={styles.apkDownloadArrow}>⬇️</Text>
+                <Text style={styles.apkDownloadArrow}>➔</Text>
               </TouchableOpacity>
             </View>
 
@@ -451,7 +453,8 @@ const styles = StyleSheet.create({
     marginTop: 1
   },
   apkDownloadArrow: {
-    fontSize: 16
+    fontSize: 16,
+    color: '#60A5FA'
   },
   qrContainer: {
     alignItems: 'center',
